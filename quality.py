@@ -48,3 +48,21 @@ def by_level(rows):
     """Compare raw offsets at the same standard across preparations."""
     return {level: describe(r.signal-r.reference for r in rows if r.level == level)
             for level in (1, 2, 3)}
+
+
+def exceedance(rows, limit):
+    """Compare observed exceedances with a fitted normal tail per level."""
+    from math import isfinite
+    from statistics import NormalDist
+
+    if not isfinite(limit):
+        raise ValueError("finite limit required")
+    output = {}
+    for level, stats in by_level(rows).items():
+        offsets = [r.signal-r.reference for r in rows if r.level == level]
+        distribution = NormalDist(stats["mean"], stats["sd"])
+        output[level] = dict(
+            empirical=mean(x > limit for x in offsets),
+            normal=distribution.cdf(2*stats["mean"]-limit) if stats["sd"] else None,
+            q95=distribution.inv_cdf(0.95) if stats["sd"] else None)
+    return output

@@ -32,3 +32,18 @@ class Profiles(unittest.TestCase):
         levels = q.by_level(read(StringIO(DATA)))
         self.assertEqual(levels[1]["n"], 6)
         self.assertEqual(levels[3]["mean"], 4)
+
+
+class Tails(unittest.TestCase):
+    def test_strict_threshold(self):
+        rows = read(StringIO(DATA))
+        result = q.exceedance(rows, 4)[3]
+        self.assertEqual(result["empirical"], 2/6)
+        self.assertAlmostEqual(result["normal"], 0.5)
+        self.assertGreater(result["q95"], 4)
+
+    def test_no_spread(self):
+        flat = [r._replace(signal=r.reference) for r in read(StringIO(DATA))]
+        self.assertIsNone(q.exceedance(flat, 0)[1]["normal"])
+        with self.assertRaises(ValueError):
+            q.exceedance(flat, float("nan"))
