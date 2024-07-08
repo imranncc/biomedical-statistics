@@ -18,3 +18,17 @@ class Census(unittest.TestCase):
     def test_unknown_batch(self):
         with self.assertRaisesRegex(ValueError, "assign"):
             q.audit(StringIO(DATA.replace("A,1", ",1")))
+
+
+class Profiles(unittest.TestCase):
+    def test_inclusive_quartiles(self):
+        stats = q.describe([0, 2, 4, 6])
+        self.assertEqual(stats["iqr"], 3)
+        self.assertAlmostEqual(stats["variance"], 20/3)
+        with self.assertRaises(ValueError):
+            q.describe([1])
+
+    def test_no_pooling(self):
+        levels = q.by_level(read(StringIO(DATA)))
+        self.assertEqual(levels[1]["n"], 6)
+        self.assertEqual(levels[3]["mean"], 4)

@@ -31,3 +31,20 @@ def audit(stream):
             failures[key] = str(error)
     return dict(total=len(groups), complete=len(groups)-len(failures),
                 rejected=failures)
+
+
+def describe(values):
+    from statistics import median, quantiles, stdev, variance
+
+    values = list(values)
+    if len(values) < 2:
+        raise ValueError("need two independent units")
+    lo, _, hi = quantiles(values, n=4, method="inclusive")
+    return dict(n=len(values), mean=mean(values), median=median(values),
+                variance=variance(values), sd=stdev(values), iqr=hi-lo)
+
+
+def by_level(rows):
+    """Compare raw offsets at the same standard across preparations."""
+    return {level: describe(r.signal-r.reference for r in rows if r.level == level)
+            for level in (1, 2, 3)}
