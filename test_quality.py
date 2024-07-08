@@ -47,3 +47,17 @@ class Tails(unittest.TestCase):
         self.assertIsNone(q.exceedance(flat, 0)[1]["normal"])
         with self.assertRaises(ValueError):
             q.exceedance(flat, float("nan"))
+
+
+class Dropout(unittest.TestCase):
+    def test_different_denominators(self):
+        rows = read(StringIO(DATA))
+        result = q.dropout(rows)
+        self.assertAlmostEqual(result["B"]["complete_shift"], 44/15-62/18)
+        self.assertAlmostEqual(result["B"]["available_shift"], 55/17-62/18)
+        self.assertGreater(result["C"]["complete_shift"], 0)
+        self.assertEqual(len(rows), 18)
+
+    def test_no_remainder(self):
+        with self.assertRaises(ValueError):
+            q.dropout(read(StringIO(DATA))[:3])

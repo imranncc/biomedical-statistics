@@ -66,3 +66,18 @@ def exceedance(rows, limit):
             normal=distribution.cdf(2*stats["mean"]-limit) if stats["sd"] else None,
             q95=distribution.inv_cdf(0.95) if stats["sd"] else None)
     return output
+
+
+def dropout(rows):
+    """Stress a complete-case analysis by losing one highest-level reading."""
+    full = mean(r.signal-r.reference for r in rows)
+    result = {}
+    for key in sorted({r.batch for r in rows}):
+        complete = [r.signal-r.reference for r in rows if r.batch != key]
+        available = [r.signal-r.reference for r in rows
+                     if r.batch != key or r.level != 3]
+        if not complete:
+            raise ValueError("no complete sweeps left")
+        result[key] = dict(complete_shift=mean(complete)-full,
+                           available_shift=mean(available)-full)
+    return result
