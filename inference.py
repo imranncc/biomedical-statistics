@@ -1,0 +1,30 @@
+"""Small-sample comparisons for one signed offset per preparation."""
+from collections import Counter
+from math import isfinite, sqrt
+from statistics import mean, variance
+
+
+def _sample(values, minimum=2):
+    xs = tuple(values)
+    if not minimum <= len(xs) <= 26 or not all(isfinite(x) for x in xs):
+        raise ValueError("check sample size and finite offsets")
+    return xs
+
+
+def signed_rank(values):
+    """Double midranks to keep the exact randomization distribution integral."""
+    xs = [x for x in _sample(values, 1) if x]
+    if not xs:
+        return dict(n=0, positive=0, p=None)
+    magnitudes = sorted(abs(x) for x in xs)
+    counts = Counter({0: 1})
+    observed = 0
+    for x in xs:
+        rank = 2*magnitudes.index(abs(x)) + magnitudes.count(abs(x)) + 1
+        if x > 0:
+            observed += rank
+        counts += Counter({total+rank: ways for total, ways in counts.items()})
+    center = len(xs)*(len(xs)+1)//2
+    tail = sum(n for total, n in counts.items()
+               if abs(total-center) >= abs(observed-center))
+    return dict(n=len(xs), positive=observed/2, p=tail/2**len(xs))

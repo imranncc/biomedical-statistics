@@ -1,0 +1,29 @@
+import unittest
+
+import inference as inf
+
+
+class Rank(unittest.TestCase):
+    def test_tied_midrank_distribution(self):
+        # Absolute ranks 1.5, 1.5, 3. Six of eight sign patterns are as extreme.
+        self.assertEqual(inf.signed_rank([0, 1, -1, 3]),
+                         dict(n=3, positive=4.5, p=0.75))
+        self.assertEqual(inf.signed_rank([-1, 1, -3])["p"], 0.75)
+
+    def test_zero_and_max_size(self):
+        self.assertIsNone(inf.signed_rank([0])["p"])
+        self.assertEqual(inf.signed_rank([2]*26)["p"], 2/2**26)
+        with self.assertRaises(ValueError):
+            inf.signed_rank([float("nan")])
+
+    def test_match_exhaustive_signs(self):
+        from itertools import product
+
+        # Absolute values 1, 1, 2, 4, 4 have fixed midranks below.
+        signs = list(product((-1, 1), repeat=5))
+        scores = [abs(sum(a*b for a, b in zip(pattern, (1.5, 1.5, 3, 4.5, 4.5))))
+                  for pattern in signs]
+        for pattern, observed in zip(signs, scores):
+            values = [a*b for a, b in zip(pattern, (1, 1, 2, 4, 4))]
+            expected = sum(v >= observed for v in scores)/32
+            self.assertEqual(inf.signed_rank(values)["p"], expected)
