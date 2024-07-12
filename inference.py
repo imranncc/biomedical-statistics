@@ -28,3 +28,22 @@ def signed_rank(values):
     tail = sum(n for total, n in counts.items()
                if abs(total-center) >= abs(observed-center))
     return dict(n=len(xs), positive=observed/2, p=tail/2**len(xs))
+
+
+
+def _interval(estimate, se, df, confidence):
+    from scipy.stats import t
+
+    if not 0 < confidence < 1:
+        raise ValueError("invalid confidence")
+    if not se:
+        return dict(estimate=estimate, se=0, df=None, interval=None)
+    radius = float(t.isf((1-confidence)/2, df))*se
+    return dict(estimate=estimate, se=se, df=df,
+                interval=[estimate-radius, estimate+radius])
+
+
+def paired_mean(values, confidence=0.95):
+    """Model independent batch differences as Gaussian."""
+    xs = _sample(values)
+    return _interval(mean(xs), sqrt(variance(xs)/len(xs)), len(xs)-1, confidence)
