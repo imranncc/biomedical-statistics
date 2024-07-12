@@ -27,3 +27,17 @@ class Rank(unittest.TestCase):
             values = [a*b for a, b in zip(pattern, (1, 1, 2, 4, 4))]
             expected = sum(v >= observed for v in scores)/32
             self.assertEqual(inf.signed_rank(values)["p"], expected)
+
+
+class MeanDifference(unittest.TestCase):
+    def test_one_degree_of_freedom(self):
+        result = inf.paired_mean([-1, 1], 0.5)
+        self.assertAlmostEqual(result["interval"][1], 1)
+        self.assertEqual(result["df"], 1)
+        self.assertIsNone(inf.paired_mean([4, 4])["interval"])
+
+    def test_wider_and_invalid(self):
+        high = lambda c: inf.paired_mean([1, 2, 4], c)["interval"][1]
+        self.assertGreater(high(.99), high(.95))
+        with self.assertRaises(ValueError):
+            high(1)
