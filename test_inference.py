@@ -55,3 +55,14 @@ class Groups(unittest.TestCase):
     def test_block_reuse(self):
         with self.assertRaisesRegex(ValueError, "shared"):
             inf.independent(dict(A=0, B=4), dict(B=1, C=2))
+
+
+class Allocations(unittest.TestCase):
+    def test_keep_multiplicity(self):
+        self.assertEqual(inf.randomization(dict(A=0, B=0), dict(C=2, D=2)),
+                         dict(allocations=6, extreme=2, p=1/3))
+        self.assertEqual(inf.randomization(dict(A=0, B=0), dict(C=0, D=0))["p"], 1)
+
+    def test_bound_work(self):
+        with self.assertRaisesRegex(ValueError, "budget"):
+            inf.randomization(dict.fromkeys(range(10), 1), dict.fromkeys(range(10, 20), 2))

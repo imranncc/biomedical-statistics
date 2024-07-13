@@ -59,3 +59,27 @@ def independent(left, right, confidence=0.95):
     result = _interval(mean(x)-mean(y), sqrt(a+b), df, confidence)
     result["superiority"] = mean((i > j) + 0.5*(i == j) for i in x for j in y)
     return result
+
+
+def randomization(left, right):
+    """Enumerate fixed-size allocations under exchangeable treatment labels."""
+    from itertools import combinations
+    from math import comb
+    from fractions import Fraction
+
+    if left.keys() & right.keys():
+        raise ValueError("shared preparation")
+    x, y = _sample(left.values()), _sample(right.values())
+    n, k = len(x)+len(y), len(x)
+    ways = comb(n, k)
+    if ways > 20000:
+        raise ValueError("allocation budget exceeded")
+    values = tuple(Fraction(v) for v in x+y)
+    total = sum(values)
+
+    def distance(group):
+        return abs(n*sum(group) - k*total)
+
+    cutoff = distance(values[:k])
+    extreme = sum(distance(group) >= cutoff for group in combinations(values, k))
+    return dict(allocations=ways, extreme=extreme, p=extreme/ways)
