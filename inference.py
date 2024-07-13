@@ -47,3 +47,15 @@ def paired_mean(values, confidence=0.95):
     """Model independent batch differences as Gaussian."""
     xs = _sample(values)
     return _interval(mean(xs), sqrt(variance(xs)/len(xs)), len(xs)-1, confidence)
+
+
+def independent(left, right, confidence=0.95):
+    """Use disjoint mappings from preparation key to signed offset."""
+    if left.keys() & right.keys():
+        raise ValueError("shared preparation")
+    x, y = _sample(left.values()), _sample(right.values())
+    a, b = variance(x)/len(x), variance(y)/len(y)
+    df = ((a+b)**2 / (a*a/(len(x)-1) + b*b/(len(y)-1))) if a+b else None
+    result = _interval(mean(x)-mean(y), sqrt(a+b), df, confidence)
+    result["superiority"] = mean((i > j) + 0.5*(i == j) for i in x for j in y)
+    return result
