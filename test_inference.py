@@ -66,3 +66,15 @@ class Allocations(unittest.TestCase):
     def test_bound_work(self):
         with self.assertRaisesRegex(ValueError, "budget"):
             inf.randomization(dict.fromkeys(range(10), 1), dict.fromkeys(range(10, 20), 2))
+
+
+class Resampling(unittest.TestCase):
+    def test_repeated_draws_preserve_multiplicity(self):
+        result = inf.bootstrap(dict(A=0, B=4), 72, 200)
+        self.assertEqual(result["distinct"], 3)
+        self.assertEqual(result["interval"], [0, 4])
+        self.assertEqual(result, inf.bootstrap(dict(B=4, A=0), 72, 200))
+
+    def test_reject_thin_run(self):
+        with self.assertRaises(ValueError):
+            inf.bootstrap(dict(A=1, B=2), 2, 4)
