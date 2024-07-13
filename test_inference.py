@@ -41,3 +41,17 @@ class MeanDifference(unittest.TestCase):
         self.assertGreater(high(.99), high(.95))
         with self.assertRaises(ValueError):
             high(1)
+
+
+class Groups(unittest.TestCase):
+    def test_unequal_spreads_and_half_ties(self):
+        x, y = dict(A=0, B=4), dict(C=0, D=0, E=0)
+        outcome = inf.independent(x, y)
+        self.assertEqual(outcome["df"], 1)
+        self.assertEqual(outcome["se"], 2)
+        self.assertEqual(outcome["superiority"], 0.75)
+        self.assertEqual(inf.independent(y, x)["superiority"], 0.25)
+
+    def test_block_reuse(self):
+        with self.assertRaisesRegex(ValueError, "shared"):
+            inf.independent(dict(A=0, B=4), dict(B=1, C=2))
