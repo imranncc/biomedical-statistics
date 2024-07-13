@@ -83,3 +83,18 @@ def randomization(left, right):
     cutoff = distance(values[:k])
     extreme = sum(distance(group) >= cutoff for group in combinations(values, k))
     return dict(allocations=ways, extreme=extreme, p=extreme/ways)
+
+
+def bootstrap(offsets, seed, draws=2000):
+    """Resample whole preparations. Return a percentile sensitivity interval."""
+    from random import Random
+    from statistics import quantiles
+
+    if not isinstance(seed, int) or not 100 <= draws <= 10000:
+        raise ValueError("supply an integer seed and 100 to 10000 draws")
+    values = _sample(offsets[key] for key in sorted(offsets))
+    rng = Random(seed)
+    means = [mean(rng.choices(values, k=len(values))) for _ in range(draws)]
+    cutoffs = quantiles(means, n=40, method="inclusive")
+    return dict(seed=seed, draws=draws, interval=[cutoffs[0], cutoffs[-1]],
+                distinct=len(set(means)))
