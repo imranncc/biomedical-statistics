@@ -94,3 +94,23 @@ class Forecast(unittest.TestCase):
         self.assertGreater(result["mean"][1]-result["mean"][0], 8)
         with self.assertRaises(ValueError):
             diag.forecast(independent_grid(), float("nan"), 20)
+
+
+class Deletion(unittest.TestCase):
+    def test_zero_residual_even_at_high_leverage(self):
+        from fixtures import sweeps
+
+        rows = sweeps()
+        self.assertLess(max(x["max_change"] for x in diag.delete_batch(rows).values()), 1e-10)
+        perturbed = [r._replace(signal=r.signal+6) if r.batch == "B" else r for r in rows]
+        self.assertAlmostEqual(diag.delete_batch(perturbed)["B"]["max_change"],
+                               max(abs(fit(perturbed).predict(r)-fit(rows).predict(r))
+                                   for r in perturbed))
+        self.assertGreater(diag.delete_batch(perturbed)["B"]["max_change"], 1)
+
+    def test_no_silent_rank_loss(self):
+        from fixtures import sweeps
+
+        rows = [r._replace(temp_c=20) if r.batch != "A" else r for r in sweeps()]
+        with self.assertRaisesRegex(ValueError, "variation"):
+            diag.delete_batch(rows)

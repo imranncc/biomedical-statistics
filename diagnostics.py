@@ -105,3 +105,17 @@ def forecast(rows, signal, temp_c, confidence=0.95):
     outside = bool(((query < training.min(axis=0)) | (query > training.max(axis=0))).any())
     return dict(estimate=prediction, mean=limits(variance),
                 future=limits(variance+scale**2), outside_margins=outside)
+
+
+def delete_batch(rows):
+    """Compare full and reduced fits on the same fixed prediction grid."""
+    baseline = fit(rows)
+    effects = {}
+    for key in sorted({r.batch for r in rows}):
+        reduced = fit([r for r in rows if r.batch != key])
+        differences = [reduced.predict(r)-baseline.predict(r) for r in rows]
+        worst = max(range(len(rows)), key=lambda i: abs(differences[i]))
+        effects[key] = dict(max_change=abs(differences[worst]),
+                            at=[rows[worst].batch, rows[worst].level],
+                            slope_change=float(reduced.coefficients[2]-baseline.coefficients[2]))
+    return effects
