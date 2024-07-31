@@ -22,3 +22,15 @@ def decomposition(rows):
                 total=yy, explained=explained, residual=residual,
                 scale=sqrt(residual/(len(x)-2)),
                 r2=explained/yy if yy else None)
+
+
+def residual_order(rows):
+    """Pair sorted thermal residuals with normal reference quantiles."""
+    from statistics import NormalDist
+
+    model = fit(rows)
+    order = sorted(zip(model.residuals, rows), key=lambda pair: (pair[0], pair[1]))
+    normal = NormalDist()
+    return [dict(batch=row.batch, level=row.level, residual=float(error),
+                 theoretical=normal.inv_cdf((i+0.5)/len(rows)))
+            for i, (error, row) in enumerate(order)]
