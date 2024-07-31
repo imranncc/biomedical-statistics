@@ -25,3 +25,15 @@ class Sums(unittest.TestCase):
         out = diag.decomposition([r._replace(reference=3) for r in line()])
         self.assertIsNone(out["correlation"])
         self.assertIsNone(out["r2"])
+
+
+class ResidualOrder(unittest.TestCase):
+    def test_identity_survives_sort(self):
+        from test_calibration import grid
+
+        rows = grid()
+        result = diag.residual_order(rows)
+        self.assertEqual({r["level"] for r in result[:2]}, {1, 2})
+        self.assertAlmostEqual(result[0]["theoretical"], -result[-1]["theoretical"])
+        self.assertAlmostEqual(result[0]["theoretical"], -1.15034938)
+        self.assertAlmostEqual(result[0]["residual"], -1)
