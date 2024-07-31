@@ -34,3 +34,51 @@ def residual_order(rows):
     return [dict(batch=row.batch, level=row.level, residual=float(error),
                  theoretical=normal.inv_cdf((i+0.5)/len(rows)))
             for i, (error, row) in enumerate(order)]
+
+
+def independent_rows(stream):
+    """One standard per independent preparation, unlike a complete sweep."""
+    import csv
+    from bench import Reading, parse_reading
+
+    records = csv.reader(stream, strict=True)
+    header = next(records, [])
+    if header != list(Reading._fields):
+        raise ValueError("wrong independent header")
+    out = {}
+    for line, record in enumerate(records, 2):
+        if len(record) != 5 or record[1] not in ("1", "2", "3"):
+            raise ValueError("invalid independent record")
+        key = record[0]
+        if key in out:
+            raise ValueError("repeated independent key")
+        # Validate with the same per-reading contract as the sweep reader.
+        out[key] = parse_reading(record, line)
+    if len(out) < 4:
+        raise ValueError("need four preparations")
+    return sorted(out.values())
+
+
+def coefficient_table(rows, confidence=0.95):
+    """Model-based intervals for independent, homoscedastic Gaussian errors."""
+    from scipy.stats import t
+
+    if len({r.batch for r in rows}) != len(rows):
+        raise ValueError("one reading per preparation required")
+    if not 0 < confidence < 1:
+        raise ValueError("invalid confidence")
+    model = fit(rows)
+    if model.residual_scale <= 1e-12:
+        raise ValueError("negligible residual variation")
+    x = np.array([(r.signal, r.temp_c) for r in rows])-model.center
+    design = np.column_stack((np.ones(len(rows)), x))
+    # R^-1 maps an orthogonal error basis to coefficient space.
+    inverse = np.linalg.solve(np.linalg.qr(design)[1], np.eye(3))
+    covariance = inverse @ inverse.T * model.residual_scale**2
+    se = np.sqrt(np.diag(covariance))
+    df = len(rows)-3
+    radius = float(t.isf((1-confidence)/2, df))*se
+    return dict(df=df, center=model.center.tolist(), estimates=model.coefficients.tolist(),
+                covariance=covariance.tolist(), se=se.tolist(),
+                lower=(model.coefficients-radius).tolist(),
+                upper=(model.coefficients+radius).tolist())
