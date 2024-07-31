@@ -37,3 +37,44 @@ class ResidualOrder(unittest.TestCase):
         self.assertAlmostEqual(result[0]["theoretical"], -result[-1]["theoretical"])
         self.assertAlmostEqual(result[0]["theoretical"], -1.15034938)
         self.assertAlmostEqual(result[0]["residual"], -1)
+
+
+def independent_grid():
+    from test_calibration import grid
+
+    return [row._replace(batch=key) for row, key in zip(grid(), "ABCD")]
+
+
+class Coefficients(unittest.TestCase):
+    def test_orthogonal_interval(self):
+        import numpy as np
+
+        table = diag.coefficient_table(independent_grid(), .5)
+        np.testing.assert_allclose(table["covariance"], np.eye(3), atol=1e-12)
+        np.testing.assert_allclose(table["upper"], [41, 3, -2])
+        self.assertEqual(table["df"], 1)
+
+    def test_repeated_batches(self):
+        from io import StringIO
+        from test_bench import DATA
+
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            diag.independent_rows(StringIO(DATA))
+        with self.assertRaisesRegex(ValueError, "one reading"):
+            diag.coefficient_table(line()+line())
+
+    def test_independent_example(self):
+        with open("examples/independent.csv") as stream:
+            rows = diag.independent_rows(stream)
+        self.assertEqual(diag.coefficient_table(rows)["df"], 6)
+
+    def test_covariance_matches_design_identity(self):
+        import numpy as np
+
+        with open("examples/independent.csv") as stream:
+            rows = diag.independent_rows(stream)
+        table = diag.coefficient_table(rows)
+        x = np.array([[1, r.signal-table["center"][0], r.temp_c-table["center"][1]]
+                      for r in rows])
+        np.testing.assert_allclose(x.T @ x @ table["covariance"],
+                                   np.eye(3)*fit(rows).residual_scale**2, atol=1e-10)
