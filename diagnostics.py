@@ -82,3 +82,26 @@ def coefficient_table(rows, confidence=0.95):
                 covariance=covariance.tolist(), se=se.tolist(),
                 lower=(model.coefficients-radius).tolist(),
                 upper=(model.coefficients+radius).tolist())
+
+
+def forecast(rows, signal, temp_c, confidence=0.95):
+    """Return model-based intervals for a mean and one future response."""
+    from scipy.stats import t
+
+    if not (0 <= signal <= 100 and 10 <= temp_c <= 40):
+        raise ValueError("outside bench range")
+    table = coefficient_table(rows, confidence)
+    query = np.array([signal, temp_c])
+    vector = np.r_[1, query-table["center"]]
+    prediction = float(vector @ table["estimates"])
+    variance = float(vector @ table["covariance"] @ vector)
+    scale = fit(rows).residual_scale
+    cutoff = float(t.isf((1-confidence)/2, table["df"]))
+
+    def limits(v):
+        return [prediction - cutoff*sqrt(v), prediction + cutoff*sqrt(v)]
+
+    training = np.array([(r.signal, r.temp_c) for r in rows])
+    outside = bool(((query < training.min(axis=0)) | (query > training.max(axis=0))).any())
+    return dict(estimate=prediction, mean=limits(variance),
+                future=limits(variance+scale**2), outside_margins=outside)

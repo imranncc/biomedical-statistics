@@ -78,3 +78,19 @@ class Coefficients(unittest.TestCase):
                       for r in rows])
         np.testing.assert_allclose(x.T @ x @ table["covariance"],
                                    np.eye(3)*fit(rows).residual_scale**2, atol=1e-10)
+
+
+class Forecast(unittest.TestCase):
+    def test_new_observation_pays_noise(self):
+        result = diag.forecast(independent_grid(), 40, 20, .5)
+        self.assertAlmostEqual(result["estimate"], 40)
+        self.assertAlmostEqual(result["mean"][1], 41)
+        self.assertAlmostEqual(result["future"][1], 40+5**0.5)
+        self.assertFalse(result["outside_margins"])
+
+    def test_farther_is_wider(self):
+        result = diag.forecast(independent_grid(), 44, 20, .5)
+        self.assertTrue(result["outside_margins"])
+        self.assertGreater(result["mean"][1]-result["mean"][0], 8)
+        with self.assertRaises(ValueError):
+            diag.forecast(independent_grid(), float("nan"), 20)
