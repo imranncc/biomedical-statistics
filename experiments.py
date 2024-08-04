@@ -27,3 +27,34 @@ def resolution(rows):
         except ValueError as error:
             result[step] = dict(unavailable=str(error))
     return result
+
+
+
+def predict_shape(train, test, shape):
+    """Fit a fixed feature map once using only training centers."""
+    if shape == "linear":
+        model = fit(train)
+        return [model.predict(row) for row in test]
+    if shape not in ("quadratic", "log"):
+        raise ValueError("unknown shape")
+    center = mean(r.signal for r in train)
+
+    def design(rows):
+        x = np.array([r.signal for r in rows], dtype=float)
+        temp = np.array([r.temp_c for r in rows])
+        if shape == "log":
+            if np.any(x <= 0):
+                raise ValueError("log needs positive signal")
+            return np.column_stack((np.ones(len(x)), np.log(x), temp))
+        return np.column_stack((np.ones(len(x)), x-center, temp, (x-center)**2))
+
+    x = design(train)
+    beta, _, rank, _ = np.linalg.lstsq(x, [r.reference for r in train], rcond=1e-10)
+    if len(train) <= x.shape[1] or rank < x.shape[1]:
+        raise ValueError("unidentified shape")
+    return (design(test) @ beta).tolist()
+
+
+def shape_error(train, test, shape):
+    predictions = predict_shape(train, test, shape)
+    return mean(abs(value-row.reference) for row, value in zip(test, predictions))
