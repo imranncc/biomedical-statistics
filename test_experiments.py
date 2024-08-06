@@ -59,3 +59,16 @@ class Nested(unittest.TestCase):
         choice, scores = exp.select_shape(sweeps())
         self.assertLess(scores["quadratic"], 1e-9)
         self.assertEqual(choice, "linear")
+
+
+class Transfer(unittest.TestCase):
+    def test_reversal_flips_advantage(self):
+        result = exp.drift(301, 12)
+        self.assertEqual(result, exp.drift(301, 12))
+        self.assertEqual(result["scenarios"]["stable"]["thermal_wins"], 12)
+        self.assertEqual(result["scenarios"]["reversed"]["thermal_wins"], 0)
+        self.assertGreater(result["scenarios"]["reversed"]["mean_delta"], 2)
+
+    def test_work_bound(self):
+        with self.assertRaises(ValueError):
+            exp.drift(42, 501)

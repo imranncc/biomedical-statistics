@@ -84,3 +84,32 @@ def nested(rows):
         choice, scores = select_shape(train)
         folds[key] = dict(choice=choice, inner=scores, error=shape_error(train, test, choice))
     return dict(folds=folds, mae=mean(v["error"] for v in folds.values()))
+
+
+def drift(seed, repetitions=40):
+    """Train on a positive response to heat. Change only the test response."""
+    from random import Random
+    from bench import Reading
+
+    if not isinstance(seed, int) or not 1 <= repetitions <= 500:
+        raise ValueError("integer seed and 1 to 500 replicates required")
+    rng = Random(seed)
+    output = {"stable": [], "reversed": []}
+    for _ in range(repetitions):
+        train = []
+        for key, temp in zip("ABCDEF", (17, 18, 19, 21, 22, 23)):
+            offset = rng.uniform(-0.5, 0.5)
+            for j in (1, 2, 3):
+                signal = 20*j+3+(temp-20)+offset+rng.uniform(-0.2, 0.2)
+                train.append(Reading(key, j, 20*j, signal, temp))
+        thermal, baseline = fit(train), fit(train, False)
+        noise = [rng.uniform(-0.5, 0.5) for _ in range(3)]
+        for scenario, direction in (("stable", 1), ("reversed", -1)):
+            test = [Reading("G", j, 20*j, 20*j+3+3*direction+e, 23)
+                    for j, e in enumerate(noise, 1)]
+            def error(model):
+                return mean(abs(model.predict(r)-r.reference) for r in test)
+            output[scenario].append(error(thermal)-error(baseline))
+    return dict(seed=seed, repetitions=repetitions, scenarios={
+        key: dict(mean_delta=mean(values), thermal_wins=sum(v < 0 for v in values))
+        for key, values in output.items()})
