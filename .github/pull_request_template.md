@@ -1,0 +1,1 @@
+What can a reviewer reproduce now? Include the command, before and after values, a failing control and the checks run. Explain any change to fold membership or units. Identify remaining uncertainty and confirm the fixture is fictional.
