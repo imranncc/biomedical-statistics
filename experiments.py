@@ -58,3 +58,29 @@ def predict_shape(train, test, shape):
 def shape_error(train, test, shape):
     predictions = predict_shape(train, test, shape)
     return mean(abs(value-row.reference) for row, value in zip(test, predictions))
+
+
+def _splits(rows):
+    for key in sorted({r.batch for r in rows}):
+        yield (key, [r for r in rows if r.batch != key],
+               [r for r in rows if r.batch == key])
+
+
+def select_shape(rows):
+    """Require every candidate to work on the same inner folds."""
+    scores = {shape: mean(shape_error(train, test, shape)
+                          for _, train, test in _splits(rows))
+              for shape in ("linear", "quadratic", "log")}
+    # Prefer the first declared shape for numerical ties.
+    choice = next(k for k, score in scores.items() if score <= min(scores.values())+1e-10)
+    return choice, scores
+
+
+def nested(rows):
+    if len({r.batch for r in rows}) < 4:
+        raise ValueError("need four batches for nested comparison")
+    folds = {}
+    for key, train, test in _splits(rows):
+        choice, scores = select_shape(train)
+        folds[key] = dict(choice=choice, inner=scores, error=shape_error(train, test, choice))
+    return dict(folds=folds, mae=mean(v["error"] for v in folds.values()))

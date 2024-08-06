@@ -39,3 +39,23 @@ class Shape(unittest.TestCase):
 
         rows = [r._replace(reference=3*log(r.signal)-r.temp_c) for r in sweeps()]
         self.assertLess(exp.shape_error(rows[:6], rows[6:], "log"), 1e-10)
+
+
+class Nested(unittest.TestCase):
+    def test_outer_response_is_invisible(self):
+        rows = read(StringIO(DATA))
+        changed = [r._replace(reference=0) if r.batch == "D" else r for r in rows]
+        original = exp.nested(rows)["folds"]["D"]
+        altered = exp.nested(changed)["folds"]["D"]
+        self.assertEqual(original["inner"], altered["inner"])
+        self.assertEqual(original["choice"], altered["choice"])
+        self.assertGreater(altered["error"], original["error"]+20)
+
+    def test_no_thin_folds(self):
+        with self.assertRaisesRegex(ValueError, "four"):
+            exp.nested(sweeps())
+
+    def test_numerical_tie_prefers_linear(self):
+        choice, scores = exp.select_shape(sweeps())
+        self.assertLess(scores["quadratic"], 1e-9)
+        self.assertEqual(choice, "linear")
