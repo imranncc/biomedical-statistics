@@ -1,0 +1,16 @@
+name: Reproduce synthetic calibration
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -r requirements.txt
+      - run: python -B -m unittest discover -v
+      - run: python -B report.py examples/bench.csv
+      - run: python -B study.py
